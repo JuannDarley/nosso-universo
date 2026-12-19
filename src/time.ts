@@ -35,3 +35,9 @@ export function day(zone: string, now = Date.now()) {
       .toMillis() / 86400000,
   );
 }
+
+export const OPENING_AT = Date.parse("2026-12-20T00:00:00+00:00");
+export const OPENING_MODE: "PREVIEW" | "COUNTDOWN" | "OPEN" = import.meta.env?.DEV ? "PREVIEW" : "COUNTDOWN";
+export function openingSeconds(now = Date.now(), target = OPENING_AT) {
+  return Math.max(0, Math.ceil((target - now) / 1000));
+}

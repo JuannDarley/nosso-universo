@@ -41,7 +41,7 @@ import {
   secret,
   type Note,
 } from "./data/story";
-import { elapsed, countdown, day } from "./time";
+import { elapsed, countdown, day, openingSeconds, OPENING_MODE, OPENING_AT } from "./time";
 import Player from "./Player";
 import "@fontsource/manrope/latin-400.css";
 import "@fontsource/cormorant-garamond/latin-400.css";
@@ -504,17 +504,24 @@ function App() {
 function Preview() {
   const [now, setNow] = useState(Date.now);
   const [simulation, simulate] = useState<number | null>(null);
-  const target = simulation ?? Date.parse("2026-12-20T00:00:00Z");
-  const seconds = Math.max(0, Math.ceil((target - now) / 1000));
+  const target = import.meta.env.DEV ? simulation ?? OPENING_AT : OPENING_AT;
+  const seconds = openingSeconds(now, target);
   const finished = seconds === 0;
-  const [opened, reveal] = useState(false);
+  const [opened, reveal] = useState(() => (OPENING_MODE === "COUNTDOWN" && Date.now() >= OPENING_AT && !import.meta.env.DEV));
   useEffect(() => {
     if (finished) {
       const delay = setTimeout(() => reveal(true), reduced ? 0 : 1100);
       return () => clearTimeout(delay);
     }
-    const timer = setInterval(() => setNow(Date.now()), 200);
-    return () => clearInterval(timer);
+    const refresh = () => setNow(Date.now());
+    const timer = setInterval(refresh, 200);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("pageshow", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("pageshow", refresh);
+    };
   }, [finished]);
   if (opened) return <App />;
   const digits = [
@@ -546,7 +553,7 @@ function Preview() {
           <small>✦　À meia-noite em Lisboa　✦</small>
         </section>
       </main>
-      <button
+      {import.meta.env.DEV && <button
         className="simulate"
         onClick={() => {
           const t = Date.now();
@@ -555,10 +562,10 @@ function Preview() {
         }}
       >
         {simulation ? "Cancelar simulação" : "Simular os últimos 10 segundos"}
-      </button>
+      </button>}
     </div>
   );
 }
 createRoot(document.getElementById("root")!).render(
-  new URLSearchParams(location.search).has("previa") ? <Preview /> : <App />,
+  OPENING_MODE === "PREVIEW" && !(import.meta.env.DEV && new URLSearchParams(location.search).has("previa")) ? <App /> : <Preview />,
 );
